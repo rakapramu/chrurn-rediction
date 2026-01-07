@@ -237,13 +237,12 @@ const resultClass = computed(() => {
     : "bg-green-100 border-green-900 text-green-700 dark:bg-green-900/40 dark:border-green-600 dark:text-green-300";
 });
 
+const API_URL = import.meta.env.VITE_API_URL;
 const hasil = async () => {
   try {
     loading.value = true;
 
-    const client = await Client.connect(
-      "https://085ddb8730c6cc3846.gradio.live/"
-    );
+    const client = await Client.connect(API_URL);
     const result = await client.predict("/predict", {
       AccountWeeks: form.value.account_weeks,
       ContractRenewal: form.value.contract_renewal,
