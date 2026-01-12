@@ -196,13 +196,13 @@
       </form>
 
       <!-- Hasil -->
-      <div class="mt-5">
+      <!-- <div class="mt-5">
         <div class="p-4 border rounded-md" :class="resultClass">
           <p class="font-medium">
             {{ message }}
           </p>
         </div>
-      </div>
+      </div> -->
     </div>
   </section>
 </template>
@@ -210,6 +210,7 @@
 <script setup>
 import { Client } from "@gradio/client";
 import { ref, computed } from "vue";
+import Swal from "sweetalert2";
 
 const GRADIO_URL = import.meta.env.VUE_APP_API_URL;
 
@@ -217,6 +218,12 @@ const showMessage = ref(false);
 const message = ref("");
 const loading = ref(false);
 const isChurn = ref(false);
+
+const getRiskLevel = (prob) => {
+  if (prob <= 30) return { level: "Risiko Rendah", color: "#16a34a" };
+  if (prob <= 60) return { level: "Risiko Sedang", color: "#facc15" };
+  return { level: "Risiko Tinggi", color: "#dc2626" };
+};
 
 const form = ref({
   account_weeks: null,
@@ -256,23 +263,52 @@ const hasil = async () => {
       RoamMins: form.value.roam_mins,
     });
 
-    console.log(result.data);
+    const pred = result.data[0];
+    const prob = parseFloat(result.data[1]);
+    const risk = getRiskLevel(prob);
 
-    const hasilPrediksi = result.data[0];
-    showMessage.value = true;
+    await Swal.fire({
+      title:
+        pred === "Yes"
+          ? "CUSTOMER DIPREDIKSI BERHENTI ⚠️"
+          : "CUSTOMER TETAP BERTAHAN ✅",
+      html: `
+        <p class="mb-2">
+          <b>Risk Level:</b>
+          <span style="color:${risk.color}; font-weight:600;">
+            ${risk.level}
+          </span>
+        </p>
 
-    if (hasilPrediksi === "Yes") {
-      isChurn.value = true;
-      message.value =
-        "Pelanggan diprediksi akan berhenti berlangganan (Churn).";
-    } else {
-      isChurn.value = false;
-      message.value = "Pelanggan diprediksi akan tetap berlangganan.";
-    }
-  } catch (error) {
-    console.error(error);
-    message.value = "Terjadi kesalahan saat memproses prediksi.";
-    showMessage.value = true;
+        <div style="background:#e5e7eb; border-radius:8px; overflow:hidden;">
+          <div id="risk-bar"
+               style="
+                 width:0%;
+                 height:14px;
+                 background:${risk.color};
+                 transition: width 1.2s ease-in-out;
+               ">
+          </div>
+        </div>
+
+        <p class="mt-2 text-sm">
+          Probabilitas Churn: <b>${prob}%</b>
+        </p>
+      `,
+      confirmButtonText: "OK",
+      confirmButtonColor: risk.color,
+      didOpen: () => {
+        setTimeout(() => {
+          document.getElementById("risk-bar").style.width = `${prob}%`;
+        }, 100);
+      },
+    });
+  } catch (err) {
+    Swal.fire({
+      icon: "error",
+      title: "Error",
+      text: "Gagal memproses prediksi.",
+    });
   } finally {
     loading.value = false;
   }
